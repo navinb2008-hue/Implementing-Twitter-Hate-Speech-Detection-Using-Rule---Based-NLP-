@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Twitter Hate-Speech Detection | Rule-Based NLP Analytics</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+  <script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Top Bar -->
+    <header class="mobile-header">
+      <button id="menuToggleBtn" class="icon-btn" aria-label="Toggle navigation">
+        <span>&#9776;</span>
+      </button>
+      <div class="mobile-brand">
+        <span class="brand-dot"></span>
+        <span>TweetShield NLP</span>
+      </div>
+    </header>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon">NLP</div>
+        <div>
+          <h1 class="brand-title">TweetShield</h1>
+          <p class="brand-subtitle">Rule-Based Hate Detection</p>
+        </div>
+      </div>
+
+      <nav class="nav-menu" aria-label="Primary Navigation">
+        <button class="nav-item active" data-page="dashboard">
+          <span class="nav-icon">&#9638;</span>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-item" data-page="detector">
+          <span class="nav-icon">&#128269;</span>
+          <span>Hate Speech Detector</span>
+        </button>
+        <button class="nav-item" data-page="preprocessing">
+          <span class="nav-icon">&#9881;</span>
+          <span>Text Preprocessing</span>
+        </button>
+        <button class="nav-item" data-page="history">
+          <span class="nav-icon">&#128203;</span>
+          <span>Analysis History</span>
+        </button>
+        <button class="nav-item" data-page="evaluation">
+          <span class="nav-icon">&#128202;</span>
+          <span>Evaluation Metrics</span>
+        </button>
+        <button class="nav-item" data-page="about">
+          <span class="nav-icon">&#8505;</span>
+          <span>About Project</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="tech-pill">NLTK + PorterStemmer</div>
+        <div class="tech-pill">Flask + SQLite + Chart.js</div>
+        <p class="sidebar-note">100% Rule-Based NLP Engine (No ML / No External AI API)</p>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Top Header Banner -->
+      <header class="top-banner">
+        <div>
+          <p class="eyebrow">Implementing Twitter Hate-Speech Detection Using Rule-Based NLP</p>
+          <h2 id="pageTitle" class="page-heading">Analytics Dashboard</h2>
+        </div>
+        <div class="header-actions">
+          <button id="testSampleDatasetBtn" class="btn btn-secondary">
+            &#9654; Test Sample Dataset (40 Tweets)
+          </button>
+          <button class="btn btn-primary" data-jump="detector">
+            + Analyze New Tweet
+          </button>
+        </div>
+      </header>
+
+      <!-- Global Toast Notification -->
+      <div id="toastBox" class="toast hidden" role="status" aria-live="polite"></div>
+
+      <!-- PAGE 1: DASHBOARD -->
+      <section id="page-dashboard" class="page-view active">
+        <div class="kpi-grid">
+          <article class="kpi-card accent-purple">
+            <div class="kpi-label">Total Texts Analyzed</div>
+            <div id="statTotal" class="kpi-value">0</div>
+            <div class="kpi-sub">Stored in SQLite history</div>
+          </article>
+          <article class="kpi-card accent-red">
+            <div class="kpi-label">Hate Speech Detected</div>
+            <div id="statHate" class="kpi-value">0</div>
+            <div id="statHatePct" class="kpi-sub">0% of total</div>
+          </article>
+          <article class="kpi-card accent-amber">
+            <div class="kpi-label">Offensive Language</div>
+            <div id="statOffensive" class="kpi-value">0</div>
+            <div id="statOffensivePct" class="kpi-sub">0% of total</div>
+          </article>
+          <article class="kpi-card accent-teal">
+            <div class="kpi-label">Neutral Messages</div>
+            <div id="statNeutral" class="kpi-value">0</div>
+            <div id="statNeutralPct" class="kpi-sub">0% of total</div>
+          </article>
+        </div>
+
+        <div class="charts-grid">
+          <article class="panel">
+            <div class="panel-header">
+              <h3>Classification Distribution</h3>
+              <span class="badge badge-neutral">Live SQLite Stats</span>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="distributionChart"></canvas>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <h3>Category Counts &amp; Average Rule Scores</h3>
+              <span class="badge badge-purple">Rule Engine</span>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="scoresChart"></canvas>
+            </div>
+          </article>
+        </div>
+
+        <!-- Sample Dataset Quick Batch Result Drawer -->
+        <article id="sampleTestPanel" class="panel hidden">
+          <div class="panel-header">
+            <h3>Sample Dataset Batch Test Results</h3>
+            <button id="closeSamplePanelBtn" class="btn btn-ghost btn-sm">Dismiss</button>
+          </div>
+          <div id="sampleTestSummary" class="batch-summary"></div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Tweet Text</th>
+                  <th>Expected</th>
+                  <th>Predicted</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="sampleTestTableBody"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <h3>Recent Classifications</h3>
+            <button class="btn btn-ghost btn-sm" data-jump="history">View All History &rarr;</button>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Original Text</th>
+                  <th>Preprocessed Text</th>
+                  <th>Category</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody id="recentHistoryBody">
+                <tr>
+                  <td colspan="4" class="empty-cell">No analyses yet. Enter a tweet or run the sample dataset test.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- PAGE 2: HATE SPEECH DETECTOR -->
+      <section id="page-detector" class="page-view">
+        <div class="detector-layout">
+          <article class="panel">
+            <div class="panel-header">
+              <h3>Analyze Twitter-Style Text</h3>
+              <span id="charCounter" class="char-counter">0 / 500 chars</span>
+            </div>
+
+            <label for="tweetInput" class="input-label">Enter a tweet, reply, or social media post</label>
+            <textarea
+              id="tweetInput"
+              class="tweet-textarea"
+              rows="5"
+              maxlength="500"
+              placeholder="Example: @user Stop spreading hatred! Let's build an inclusive community together #Peace https://t.co/demo"
+            ></textarea>
+
+            <div id="detectorError" class="alert-error hidden"></div>
+
+            <div class="detector-actions">
+              <button id="analyzeBtn" class="btn btn-primary">
+                &#128269; Analyze Text
+              </button>
+              <button id="clearInputBtn" class="btn btn-ghost">
+                Clear Input
+              </button>
+              <button id="detectorSampleBtn" class="btn btn-secondary">
+                Load Random Sample Tweet
+              </button>
+            </div>
+
+            <div class="quick-presets">
+              <span class="preset-label">Quick Test Prompts:</span>
+              <button class="chip-btn" data-preset="Those immigrants are vermin and parasites! Go back to your country https://t.co/xyz">
+                Hate Speech Example
+              </button>
+              <button class="chip-btn" data-preset="@dev You are such an idiot and a pathetic loser, shut up!">
+                Offensive Example
+              </button>
+              <button class="chip-btn" data-preset="Good morning! Excited to learn NLP tokenization and stemming today #Python">
+                Neutral Example
+              </button>
+              <button class="chip-btn" data-preset="We must stand against hate speech and fight racism with education #Unity">
+                Counter-Speech Example
+              </button>
+            </div>
+          </article>
+
+          <!-- Detection Result Display -->
+          <article id="resultCard" class="panel result-card hidden">
+            <div class="result-top">
+              <div>
+                <p class="result-eyebrow">Classification Result</p>
+                <div class="result-category-row">
+                  <span id="resCategoryBadge" class="category-badge">Neutral</span>
+                  <span id="resPriorityBadge" class="priority-badge hidden">Severe Hate Pattern Priority</span>
+                </div>
+              </div>
+              <div class="confidence-box">
+                <span class="confidence-label">Rule Score Share</span>
+                <strong id="resConfidence" class="confidence-value">100%</strong>
+              </div>
+            </div>
+
+            <div class="result-grid">
+              <div class="result-block">
+                <h4>Original Text</h4>
+                <p id="resOriginalText" class="mono-box"></p>
+              </div>
+              <div class="result-block">
+                <h4>Preprocessed Text (Stemmed)</h4>
+                <p id="resPreprocessedText" class="mono-box"></p>
+              </div>
+            </div>
+
+            <div class="result-block">
+              <h4>Stemmed Tokens</h4>
+              <div id="resTokens" class="token-list"></div>
+            </div>
+
+            <div class="result-block">
+              <h4>Rule-Based Score Breakdown</h4>
+              <div class="score-bars">
+                <div class="score-row">
+                  <span>Hate Speech</span>
+                  <div class="score-track"><div id="barHate" class="score-fill fill-red"></div></div>
+                  <strong id="valHate">0</strong>
+                </div>
+                <div class="score-row">
+                  <span>Offensive Language</span>
+                  <div class="score-track"><div id="barOffensive" class="score-fill fill-amber"></div></div>
+                  <strong id="valOffensive">0</strong>
+                </div>
+                <div class="score-row">
+                  <span>Neutral</span>
+                  <div class="score-track"><div id="barNeutral" class="score-fill fill-teal"></div></div>
+                  <strong id="valNeutral">0</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="result-grid">
+              <div class="result-block">
+                <h4>Detected Keywords</h4>
+                <div id="resKeywords" class="keyword-list"></div>
+              </div>
+              <div class="result-block">
+                <h4>Matched Linguistic Patterns</h4>
+                <div id="resPatterns" class="pattern-list"></div>
+              </div>
+            </div>
+
+            <div class="result-block reason-box">
+              <h4>Classification Reason</h4>
+              <p id="resReason"></p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- PAGE 3: TEXT PREPROCESSING -->
+      <section id="page-preprocessing" class="page-view">
+        <article class="panel">
+          <div class="panel-header">
+            <h3>NLTK Text Preprocessing Pipeline Inspector</h3>
+            <span class="badge badge-purple">NLTK + PorterStemmer</span>
+          </div>
+          <p class="muted-text">
+            Inspect how raw Twitter-style messages pass through each NLP cleaning stage: lowercasing, URL &amp; special character removal, tokenization, English stop-word removal, and Porter stemming.
+          </p>
+          <div class="prep-input-row">
+            <input
+              type="text"
+              id="prepInput"
+              class="text-input"
+              placeholder="Enter text to inspect preprocessing stages..."
+            />
+            <button id="runPrepBtn" class="btn btn-primary">Run Preprocessing</button>
+          </div>
+          <div id="prepError" class="alert-error hidden"></div>
+        </article>
+
+        <div id="prepPipelineGrid" class="pipeline-grid">
+          <article class="panel step-card">
+            <span class="step-num">Step 1</span>
+            <h4>Original Input</h4>
+            <p id="prepOriginal" class="mono-box">Run an analysis or enter text above to inspect.</p>
+          </article>
+          <article class="panel step-card">
+            <span class="step-num">Step 2</span>
+            <h4>Lowercased Text</h4>
+            <p id="prepLower" class="mono-box">-</p>
+          </article>
+          <article class="panel step-card">
+            <span class="step-num">Step 3</span>
+            <h4>URLs &amp; Special Characters Removed</h4>
+            <p id="prepCleaned" class="mono-box">-</p>
+          </article>
+          <article class="panel step-card">
+            <span class="step-num">Step 4</span>
+            <h4>Word Tokenization (NLTK)</h4>
+            <div id="prepRawTokens" class="token-list"></div>
+          </article>
+          <article class="panel step-card">
+            <span class="step-num">Step 5</span>
+            <h4>Stop-Word Removal</h4>
+            <p class="small-label">Removed Stopwords:</p>
+            <div id="prepRemovedStopwords" class="token-list muted-tokens"></div>
+            <p class="small-label" style="margin-top: 0.75rem;">Filtered Content Tokens:</p>
+            <div id="prepFilteredTokens" class="token-list"></div>
+          </article>
+          <article class="panel step-card">
+            <span class="step-num">Step 6</span>
+            <h4>Porter Stemming &amp; Final Output</h4>
+            <div id="prepStemmedTokens" class="token-list"></div>
+            <p class="small-label" style="margin-top: 0.75rem;">Final Preprocessed String:</p>
+            <p id="prepFinalText" class="mono-box">-</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- PAGE 4: ANALYSIS HISTORY -->
+      <section id="page-history" class="page-view">
+        <article class="panel">
+          <div class="panel-header">
+            <h3>SQLite Analysis History</h3>
+            <button id="clearAllHistoryBtn" class="btn btn-danger btn-sm">
+              Clear All History
+            </button>
+          </div>
+
+          <div class="history-toolbar">
+            <input
+              type="search"
+              id="historySearch"
+              class="text-input"
+              placeholder="Search original text, preprocessed text, keywords, or reason..."
+            />
+            <select id="historyFilter" class="select-input">
+              <option value="All">All Categories</option>
+              <option value="Hate Speech">Hate Speech</option>
+              <option value="Offensive Language">Offensive Language</option>
+              <option value="Neutral">Neutral</option>
+            </select>
+            <span id="historyCountBadge" class="badge badge-neutral">0 records</span>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Original Text</th>
+                  <th>Processed Text</th>
+                  <th>Category</th>
+                  <th>Classification Reason</th>
+                  <th>Date</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody">
+                <tr>
+                  <td colspan="6" class="empty-cell">No analysis records found.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- PAGE 5: EVALUATION METRICS -->
+      <section id="page-evaluation" class="page-view">
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h3>Rule-Based Engine Evaluation</h3>
+              <p class="muted-text">Computed live from actual predicted vs. expected labels on the 40-tweet labelled test dataset.</p>
+            </div>
+            <button id="runEvaluationBtn" class="btn btn-primary">
+              &#9889; Recalculate Metrics
+            </button>
+          </div>
+          <div id="evalMethodologyNote" class="info-banner"></div>
+        </article>
+
+        <div class="kpi-grid">
+          <article class="kpi-card accent-purple">
+            <div class="kpi-label">Accuracy</div>
+            <div id="evalAccuracy" class="kpi-value">--%</div>
+            <div id="evalCorrectCount" class="kpi-sub">0 / 0 correct</div>
+          </article>
+          <article class="kpi-card accent-teal">
+            <div class="kpi-label">Macro Precision</div>
+            <div id="evalPrecision" class="kpi-value">--%</div>
+            <div class="kpi-sub">Average across 3 classes</div>
+          </article>
+          <article class="kpi-card accent-amber">
+            <div class="kpi-label">Macro Recall</div>
+            <div id="evalRecall" class="kpi-value">--%</div>
+            <div class="kpi-sub">Average across 3 classes</div>
+          </article>
+          <article class="kpi-card accent-blue">
+            <div class="kpi-label">Macro F1-Score</div>
+            <div id="evalF1" class="kpi-value">--%</div>
+            <div class="kpi-sub">Harmonic mean of P &amp; R</div>
+          </article>
+        </div>
+
+        <div class="charts-grid">
+          <article class="panel">
+            <div class="panel-header">
+              <h3>Confusion Matrix (Actual vs. Predicted)</h3>
+              <span class="badge badge-purple">3 &times; 3 Matrix</span>
+            </div>
+            <div id="confusionMatrixContainer" class="matrix-wrap"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <h3>Per-Class Precision, Recall &amp; F1-Score</h3>
+              <span class="badge badge-neutral">Percentage (%)</span>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="evalChart"></canvas>
+            </div>
+          </article>
+        </div>
+
+        <article class="panel">
+          <div class="panel-header">
+            <h3>Per-Class Detailed Breakdown</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Class</th>
+                  <th>Support</th>
+                  <th>True Positives</th>
+                  <th>False Positives</th>
+                  <th>False Negatives</th>
+                  <th>Precision</th>
+                  <th>Recall</th>
+                  <th>F1-Score</th>
+                </tr>
+              </thead>
+              <tbody id="perClassTableBody"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <h3>Test Dataset Predictions (40 Sample Records)</h3>
+            <span class="badge badge-neutral">Actual vs Predicted</span>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Tweet Text</th>
+                  <th>Expected Label</th>
+                  <th>Predicted Label</th>
+                  <th>Outcome</th>
+                </tr>
+              </thead>
+              <tbody id="evalPredictionsBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- PAGE 6: ABOUT PROJECT -->
+      <section id="page-about" class="page-view">
+        <div class="about-grid">
+          <article class="panel">
+            <h3>Project Overview</h3>
+            <p class="body-copy">
+              <strong>Implementing Twitter Hate-Speech Detection Using Rule-Based NLP</strong> is an interpretable text analytics system designed to preprocess noisy Twitter-style messages, detect abusive or hateful linguistic markers, and classify content into <strong>Hate Speech</strong>, <strong>Offensive Language</strong>, or <strong>Neutral</strong> without black-box machine learning models or external AI APIs.
+            </p>
+            <h4 class="sub-heading">Technology Stack</h4>
+            <ul class="styled-list">
+              <li><strong>Frontend:</strong> Semantic HTML5, Responsive CSS3 (Purple &amp; Dark-Blue theme), Vanilla JavaScript</li>
+              <li><strong>Visualization:</strong> Chart.js (Classification Distribution, Rule Score Averages, Per-Class Metrics)</li>
+              <li><strong>Backend:</strong> Python Flask REST API</li>
+              <li><strong>NLP Engine:</strong> NLTK (Word Tokenizer, English Stopwords, PorterStemmer) + Regex Linguistic Patterns</li>
+              <li><strong>Database:</strong> SQLite (Persistent Analysis History &amp; Live Statistics)</li>
+            </ul>
+          </article>
+
+          <article class="panel">
+            <h3>Rule-Based Classification Logic</h3>
+            <ol class="styled-list">
+              <li><strong>Preprocessing:</strong> Lowercasing, URL &amp; @mention stripping, special character removal, NLTK tokenization, English stop-word filtering, and Porter stemming.</li>
+              <li><strong>Dictionary Scoring:</strong> Separate weighted dictionaries for Hate Speech, Offensive Language, and Neutral cues are matched against both exact tokens and Porter stems, scaled by keyword frequency.</li>
+              <li><strong>Pattern Priority:</strong> Severe hate-speech patterns (group violence, dehumanization, expulsion rhetoric, supremacy claims) receive highest priority and override general profanity.</li>
+              <li><strong>Counter-Speech Mitigation:</strong> Anti-hate phrases (e.g., <em>"stand against hate speech"</em>, <em>"fight racism"</em>) reduce false positives when no severe hate pattern is present.</li>
+            </ol>
+            <div id="aboutDictionaryStats" class="dict-stats"></div>
+          </article>
+
+          <article class="panel full-span">
+            <h3>Category Definitions &amp; Rule-Based Limitations</h3>
+            <div class="def-grid">
+              <div class="def-card def-hate">
+                <h4>1. Hate Speech</h4>
+                <p>Language attacking, dehumanizing, excluding, or inciting harm against protected groups or communities based on identity, origin, religion, race, or orientation.</p>
+              </div>
+              <div class="def-card def-off">
+                <h4>2. Offensive Language</h4>
+                <p>Profanity, personal insults, vulgarity, or aggressive hostility directed at individuals or situations without targeting a protected social group.</p>
+              </div>
+              <div class="def-card def-neu">
+                <h4>3. Neutral</h4>
+                <p>Everyday constructive conversation, informational updates, positive feedback, or anti-hate counter-speech without abusive intent.</p>
+              </div>
+            </div>
+            <p class="body-copy" style="margin-top: 1rem;">
+              <strong>Note on Rule-Based Limitations:</strong> Rule-based NLP provides transparent, deterministic reasoning and works immediately without training data. However, accuracy depends on dictionary coverage and pattern rules—unseen slang, heavy sarcasm, coded dog-whistles, or misspelled slurs may not match unless added to the rule set.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Confirmation Modal for Clear All History -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>Clear All Analysis History?</h3>
+      <p>This action permanently deletes all stored records from the SQLite database and resets dashboard counts to zero.</p>
+      <div class="modal-actions">
+        <button id="cancelClearBtn" class="btn btn-ghost">Cancel</button>
+        <button id="confirmClearBtn" class="btn btn-danger">Yes, Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
